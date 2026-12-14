@@ -9,6 +9,7 @@ def graficar_torta(valores, etiquetas, colores, titulo, ruta_out):
     if sum(valores) == 0: return
     total = sum(valores)
     etiquetas_fmt = [f"{textwrap.fill(str(etq), width=18)}\n({(val/total):.1%})" for etq, val in zip(etiquetas, valores)]
+    ruta_out = ruta_out.rsplit('.', 1)[0] + '.tiff'
     
     plt.figure(figsize=(10, 10))
     plt.pie(valores, labels=etiquetas_fmt, startangle=140, colors=colores, 
@@ -17,11 +18,12 @@ def graficar_torta(valores, etiquetas, colores, titulo, ruta_out):
     
     plt.title(titulo, fontsize=15, fontweight='bold')
     plt.tight_layout()
-    plt.savefig(ruta_out, dpi=300)
+    plt.savefig(ruta_out, dpi=300, format='tiff')
     plt.close()
 
 def graficar_barras_verticales(serie, titulo, eje_x, eje_y, color, ruta_out):
     if serie.empty: return
+    ruta_out = ruta_out.rsplit('.', 1)[0] + '.tiff'
     plt.figure(figsize=(12, 6))
     plt.bar(serie.index.astype(str), serie.values, color=color, edgecolor='white')
     plt.title(titulo, fontsize=14, fontweight='bold')
@@ -30,11 +32,12 @@ def graficar_barras_verticales(serie, titulo, eje_x, eje_y, color, ruta_out):
     plt.xticks(rotation=45)
     plt.grid(axis='y', linestyle='--', alpha=0.7)
     plt.tight_layout()
-    plt.savefig(ruta_out, dpi=300)
+    plt.savefig(ruta_out, dpi=300, format='tiff')
     plt.close()
 
 def graficar_histograma(serie, bins, titulo, eje_x, eje_y, color, ruta_out):
     if serie.empty: return
+    ruta_out = ruta_out.rsplit('.', 1)[0] + '.tiff'
     plt.figure(figsize=(12, 5))
     plt.hist(serie, bins=bins, color=color, edgecolor='white', alpha=0.9)
     plt.title(titulo, fontsize=14, fontweight='bold')
@@ -42,11 +45,12 @@ def graficar_histograma(serie, bins, titulo, eje_x, eje_y, color, ruta_out):
     plt.ylabel(eje_y)
     plt.grid(axis='y', linestyle='--', alpha=0.7)
     plt.tight_layout()
-    plt.savefig(ruta_out, dpi=300)
+    plt.savefig(ruta_out, dpi=300, format='tiff')
     plt.close()
 
 def graficar_heatmap(df_cron, titulo, ruta_out, rango_decadas):
     if df_cron.empty: return
+    ruta_out = ruta_out.rsplit('.', 1)[0] + '.tiff'
     matriz = df_cron.pivot_table(index='digito_anio', columns='Decada', values='ID_Manifestacion', aggfunc='count')
     matriz = matriz.reindex(index=range(10), columns=rango_decadas, fill_value=0)
     
@@ -57,22 +61,24 @@ def graficar_heatmap(df_cron, titulo, ruta_out, rango_decadas):
     plt.ylabel('Terminación del Año (0-9)')
     plt.yticks(rotation=0)
     plt.tight_layout()
-    plt.savefig(ruta_out, dpi=300)
+    plt.savefig(ruta_out, dpi=300, format='tiff')
     plt.close()
 
 def graficar_barras_horizontales(serie, titulo, color, ruta_out):
     if serie.empty: return
+    ruta_out = ruta_out.rsplit('.', 1)[0] + '.tiff'
     plt.figure(figsize=(12, 8))
     ax = serie.iloc[::-1].plot(kind='barh', color=color)
     plt.title(titulo, fontsize=14, fontweight='bold')
     plt.xlabel('Frecuencia')
     plt.grid(axis='x', linestyle='--', alpha=0.7)
     plt.tight_layout()
-    plt.savefig(ruta_out, dpi=300)
+    plt.savefig(ruta_out, dpi=300, format='tiff')
     plt.close()
 
 def graficar_pareto(serie, titulo, color_barras, color_linea, ruta_out):
     if serie.empty: return
+    ruta_out = ruta_out.rsplit('.', 1)[0] + '.tiff'
     total = serie.sum()
     df_pareto = pd.DataFrame({'frecuencia': serie})
     df_pareto['acumulado_pct'] = (df_pareto['frecuencia'].cumsum() / total) * 100
@@ -91,11 +97,12 @@ def graficar_pareto(serie, titulo, color_barras, color_linea, ruta_out):
 
     plt.title(titulo, fontsize=14, fontweight='bold')
     plt.tight_layout()
-    plt.savefig(ruta_out, dpi=300)
+    plt.savefig(ruta_out, dpi=300, format='tiff')
     plt.close()
 
 def graficar_red_semantica(G, frecuencia_nodos, tipo_nodos, mapa_colores, min_apariciones, color_aristas, color_texto, ruta_out):
     if len(G.nodes()) == 0: return
+    ruta_out = ruta_out.rsplit('.', 1)[0] + '.tiff'
     plt.figure(figsize=(24, 18)) 
     
     # Ajuste físico: k=0.4 evita que los nodos aislados aplasten el centro
@@ -125,5 +132,5 @@ def graficar_red_semantica(G, frecuencia_nodos, tipo_nodos, mapa_colores, min_ap
     plt.title(f'Red de Co-Ocurrencia Temática (Vínculos >= {min_apariciones})', fontsize=18, fontweight='bold')
     plt.axis('off')
     plt.tight_layout()
-    plt.savefig(ruta_out, dpi=300, bbox_inches='tight')
+    plt.savefig(ruta_out, dpi=300, format='tiff', bbox_inches='tight')
     plt.close()
