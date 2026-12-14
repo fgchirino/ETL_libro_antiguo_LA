@@ -13,13 +13,13 @@ RANGO_ANIO_FIN = 1767
 # 2. FILTROS PARA ANÁLISIS DE CONTENIDO Y RED SEMÁNTICA
 # ==============================================================================
 CLASES_PERMITIDAS = [
-    'Topico', 
-    'Topico_Otro',
+    # Mismos nombres de tipo que produce la etapa 2 (config/mapeo.py)
+    'Topico',            # 650 o subcampo $x
     'Persona',           # 600
     'Institucion',       # 610
     'Congreso_Reunion',  # 611
-    'Obra/Titulo',       # 630 o subcampos $t, $p
-    'Geografico'         # 651 o subcampos $z
+    'Obra',              # 630 o subcampos $t, $p
+    'Lugar_Geografico'   # 651 o subcampo $z
 ]
 
 BLACKLIST_TEMATICA = [
@@ -108,16 +108,15 @@ MIN_COOCURRENCIAS_RED = 1
 
 MAPEO_SUBCAMPOS_ONTOLOGIA = {
     'x': 'Topico',
-    'z': 'Geografico',
-    't': 'Obra/Titulo',
-    'p': 'Obra/Titulo'
+    'z': 'Lugar_Geografico',
+    't': 'Obra',
+    'p': 'Obra'
 }
 
 MAPEO_COLORES_ONTOLOGIA = {
     'Topico': PALETA['manifestacion'],      
-    'Topico_Otro': PALETA['manifestacion'], 
     'Persona': PALETA['inventario'],        
     'Institucion': PALETA['fondo_oscuro'],  
-    'Obra/Titulo': PALETA['item'],          
-    'Geografico': PALETA['grafico_barras']  
+    'Obra': PALETA['item'],          
+    'Lugar_Geografico': PALETA['grafico_barras']  
 }

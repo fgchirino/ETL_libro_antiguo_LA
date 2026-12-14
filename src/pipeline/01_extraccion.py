@@ -101,18 +101,23 @@ def main():
         
     # 6. Descarga de registros
     print(f"📡 Conectando al servidor {tipo_extractor} y descargando lote incremental...")
-    exito = extractor.descargar_registros(ids_nuevos, ruta_destino)
+    obtenidos = extractor.descargar_registros(ids_nuevos, ruta_destino)
     
-    # 7. Actualización persistente del manifiesto
-    if exito:
-        # Unión de conjuntos y conversión a lista para serializar a JSON
-        manifiesto[institucion] = list(ids_historicos.union(ids_nuevos))
-        guardar_manifiesto(ruta_manifiesto, manifiesto)
-        print(f"🎉 Descarga completada. Registros guardados en: {ruta_destino}")
-        print(f"📝 Manifiesto incremental actualizado en: {ruta_manifiesto}")
-    else:
-        print("🛑 Ocurrió un error durante la descarga remota.")
+    # 7. Actualización persistente del manifiesto: solo los IDs efectivamente obtenidos
+    if not obtenidos:
+        if os.path.exists(ruta_destino):
+            os.remove(ruta_destino)  # un lote vacío no debe llegar a la transformación
+        print("🛑 No se obtuvo ningún registro. Nada se marcó como descargado.")
         sys.exit(1)
+        
+    # Unión de conjuntos y conversión a lista para serializar a JSON
+    manifiesto[institucion] = sorted(ids_historicos.union(obtenidos))
+    guardar_manifiesto(ruta_manifiesto, manifiesto)
+    print(f"🎉 Descarga completada: {len(obtenidos)}/{len(ids_nuevos)} registros en {ruta_destino}")
+    print(f"📝 Manifiesto incremental actualizado en: {ruta_manifiesto}")
+    faltantes = ids_nuevos - obtenidos
+    if faltantes:
+        print(f"⚠️ {len(faltantes)} IDs no se obtuvieron; se reintentarán en la próxima corrida: {', '.join(sorted(faltantes))}")
 
 if __name__ == "__main__":
     main()

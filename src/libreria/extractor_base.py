@@ -18,9 +18,11 @@ class ExtractorBase(ABC):
         pass
 
     @abstractmethod
-    def descargar_registros(self, ids: Set[str], ruta_destino: str) -> bool:
+    def descargar_registros(self, ids: Set[str], ruta_destino: str) -> Set[str]:
         """
         Ejecuta la extracción contra el servidor remoto y persiste
-        los resultados crudos en data/raw. Retorna True si la ejecución fue exitosa.
+        los resultados crudos en data/raw. Retorna el subconjunto de `ids`
+        efectivamente obtenidos (vacío si no se obtuvo ninguno), para que el
+        orquestador registre solo esos y reintente el resto en la próxima corrida.
         """
         pass

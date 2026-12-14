@@ -1,4 +1,5 @@
 """Etapa 1: configuración de instituciones, lectura de IDs y descarga (sin red)."""
+import json
 import subprocess
 
 import pytest
@@ -95,7 +96,7 @@ def test_sru_arma_una_coleccion_marcxml_legible(config_bne, tmp_path, monkeypatc
 
     monkeypatch.setattr(requests, "get", get_falso)
     destino = tmp_path / "registros_bne_x.xml"
-    assert ExtractorSRU(config_bne).descargar_registros({"111", "222"}, str(destino)) is True
+    assert ExtractorSRU(config_bne).descargar_registros({"111", "222"}, str(destino)) == {"111", "222"}
     assert len(pedidas) == 2
     assert all(u.startswith(config_bne["parametros_red"]["host"]) for u in pedidas)
 
@@ -105,13 +106,21 @@ def test_sru_arma_una_coleccion_marcxml_legible(config_bne, tmp_path, monkeypatc
     assert ids == {"111", "222"}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "Defecto conocido: si todas las descargas fallan, descargar_registros devuelve True "
-    "y 01_extraccion marca los IDs como ya descargados, así que nunca se reintentan."
-))
-def test_sru_informa_fallo_si_no_baja_nada(config_bne, tmp_path, monkeypatch):
+def test_sru_sin_ningun_registro_devuelve_vacio(config_bne, tmp_path, monkeypatch):
+    """Antes devolvía True y los IDs quedaban marcados como descargados."""
     monkeypatch.setattr(requests, "get", lambda url, **kw: RespuestaFalsa(503))
-    assert ExtractorSRU(config_bne).descargar_registros({"111"}, str(tmp_path / "x.xml")) is False
+    assert ExtractorSRU(config_bne).descargar_registros({"111"}, str(tmp_path / "x.xml")) == set()
+
+
+def test_sru_devuelve_solo_los_obtenidos(config_bne, tmp_path, monkeypatch):
+    def get_falso(url, **kwargs):
+        doc_id = url.split("%22")[1]
+        if doc_id == "222":
+            raise requests.ConnectionError("caído")
+        return RespuestaFalsa(200, RESPUESTA_SRU.format(id=doc_id))
+
+    monkeypatch.setattr(requests, "get", get_falso)
+    assert ExtractorSRU(config_bne).descargar_registros({"111", "222"}, str(tmp_path / "x.xml")) == {"111"}
 
 
 # --- descargar_registros: Z39.50 con yaz-client simulado ----------------------
@@ -122,11 +131,12 @@ def test_z3950_envia_una_busqueda_por_id(tmp_path, monkeypatch):
 
     def run_falso(cmd, input, **kwargs):
         llamadas.append((cmd, input.decode("utf-8")))
-        return subprocess.CompletedProcess(cmd, 0, b"", b"")
+        salida = "Search was a success.\nNumber of hits: 1, setno 1\n" * 2
+        return subprocess.CompletedProcess(cmd, 0, salida.encode(), b"")
 
     monkeypatch.setattr(subprocess, "run", run_falso)
     destino = tmp_path / "registros_bnmm_x.mrc"
-    assert ExtractorZ3950(config).descargar_registros({"000123", "000456"}, str(destino)) is True
+    assert ExtractorZ3950(config).descargar_registros({"000123", "000456"}, str(destino)) == {"000123", "000456"}
 
     (cmd, guion), = llamadas
     assert cmd[:2] == ["yaz-client", config["parametros_red"]["host"]]
@@ -142,4 +152,78 @@ def test_z3950_sin_yaz_client_informa_fallo(tmp_path, monkeypatch):
         raise FileNotFoundError
 
     monkeypatch.setattr(subprocess, "run", run_falso)
-    assert ExtractorZ3950(CONFIG_INSTITUCIONES["bnmm"]).descargar_registros({"1"}, str(tmp_path / "x.mrc")) is False
+    assert ExtractorZ3950(CONFIG_INSTITUCIONES["bnmm"]).descargar_registros({"1"}, str(tmp_path / "x.mrc")) == set()
+
+
+def respuesta_yaz(*hits):
+    salida = "".join(f"Number of hits: {n}, setno {i}\n" for i, n in enumerate(hits, 1))
+    return lambda cmd, input, **kw: subprocess.CompletedProcess(cmd, 0, salida.encode(), b"")
+
+
+def test_z3950_descarta_ids_sin_resultados(tmp_path, monkeypatch):
+    # IDs ordenados: 000123 -> 1 hit, 000456 -> 0 hits
+    monkeypatch.setattr(subprocess, "run", respuesta_yaz(1, 0))
+    obtenidos = ExtractorZ3950(CONFIG_INSTITUCIONES["bnmm"]).descargar_registros({"000456", "000123"}, str(tmp_path / "x.mrc"))
+    assert obtenidos == {"000123"}
+
+
+def test_z3950_respuesta_incompleta_no_marca_nada(tmp_path, monkeypatch):
+    """Si se cortó la conexión a mitad de camino, no se puede emparejar: se reintenta todo."""
+    monkeypatch.setattr(subprocess, "run", respuesta_yaz(1))
+    assert ExtractorZ3950(CONFIG_INSTITUCIONES["bnmm"]).descargar_registros({"1", "2"}, str(tmp_path / "x.mrc")) == set()
+
+
+# --- Orquestador de la etapa 1: qué queda registrado en el historial ----------
+
+class ExtractorFalso:
+    """Simula un extractor: obtiene solo los IDs de `self.disponibles`."""
+    disponibles = set()
+
+    def __init__(self, config):
+        pass
+
+    def extraer_ids(self, ruta):
+        return {"A", "B", "C"}
+
+    def descargar_registros(self, ids, ruta_destino):
+        obtenidos = ids & self.disponibles
+        with open(ruta_destino, "w") as f:
+            f.write("lote")
+        return obtenidos
+
+
+@pytest.fixture
+def orquestador(extraccion, tmp_path, monkeypatch):
+    (tmp_path / "data" / "raw").mkdir(parents=True)
+    monkeypatch.setattr(extraccion, "__file__", str(tmp_path / "src" / "pipeline" / "01_extraccion.py"))
+    monkeypatch.setattr(extraccion, "CONFIG_INSTITUCIONES", {"prueba": {"tipo_extractor": "FALSO", "archivo_origen": "ids.tsv"}})
+    monkeypatch.setattr(extraccion, "MAPEO_EXTRACTORES", {"FALSO": ExtractorFalso})
+    monkeypatch.setattr("sys.argv", ["01_extraccion.py", "--institucion", "prueba"])
+
+    def correr(disponibles):
+        monkeypatch.setattr(ExtractorFalso, "disponibles", set(disponibles))
+        try:
+            extraccion.main()
+            codigo = 0
+        except SystemExit as e:
+            codigo = e.code or 0
+        historial = tmp_path / "data" / "historial_descargas.json"
+        registrados = set(json.loads(historial.read_text())["prueba"]) if historial.exists() else set()
+        lotes = list((tmp_path / "data" / "raw").glob("registros_prueba_*"))
+        return codigo, registrados, lotes
+
+    return correr
+
+
+def test_historial_registra_solo_lo_obtenido_y_reintenta_el_resto(orquestador):
+    codigo, registrados, _ = orquestador({"A", "B"})
+    assert codigo == 0 and registrados == {"A", "B"}
+    codigo, registrados, _ = orquestador({"C"})  # segunda corrida: solo pide C
+    assert codigo == 0 and registrados == {"A", "B", "C"}
+
+
+def test_si_no_baja_nada_falla_sin_marcar_ni_dejar_lote_vacio(orquestador):
+    codigo, registrados, lotes = orquestador(set())
+    assert codigo == 1
+    assert registrados == set()
+    assert lotes == []

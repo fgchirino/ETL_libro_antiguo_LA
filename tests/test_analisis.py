@@ -83,10 +83,33 @@ def tipos_producidos():
     return {r["entidad"] for r in {**MAPEO_AUTORIDADES, **MAPEO_CONCEPTOS}.values()}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "Defecto conocido: CLASES_PERMITIDAS (config/analisis.py) usa 'Geografico', "
-    "'Obra/Titulo' y 'Topico_Otro', pero la etapa 2 produce 'Lugar_Geografico' y 'Obra' "
-    "(config/mapeo.py). Las entidades 651 y 630 quedan fuera de la red semántica."
-))
 def test_clases_de_la_red_existen_en_la_transformacion():
+    """Antes 'Geografico' y 'Obra/Titulo' no coincidían y 651/630 quedaban fuera."""
     assert set(cfg.CLASES_PERMITIDAS) <= tipos_producidos()
+
+
+def test_tipos_por_subcampo_y_colores_usan_el_mismo_vocabulario():
+    assert set(cfg.MAPEO_SUBCAMPOS_ONTOLOGIA.values()) <= tipos_producidos()
+    assert set(cfg.MAPEO_COLORES_ONTOLOGIA) <= tipos_producidos()
+
+
+def test_lugares_y_obras_entran_en_la_red(analisis, monkeypatch, tmp_path):
+    capturado = {}
+
+    def graficar_falso(G, frecuencia, tipo_nodos, *args):
+        capturado.update(nodos=set(G.nodes()), tipos=dict(tipo_nodos))
+
+    monkeypatch.setattr(analisis, "graficar_red_semantica", graficar_falso)
+    monkeypatch.setattr(analisis, "DIR_REPORTES", str(tmp_path))
+    conceptos = {
+        "cnc_1": {"tipo_entidad": "Topico", "etiqueta_origen": "650", "subcampos": {"a": "Teología"}},
+        "cnc_2": {"tipo_entidad": "Lugar_Geografico", "etiqueta_origen": "651", "subcampos": {"a": "Lyon"}},
+    }
+    autoridades = {"aut_1": {"tipo_entidad": "Obra", "etiqueta_origen": "630", "subcampos": {"a": "Biblia"}}}
+    manifs = {"m1": {"conceptos_vinculados": ["cnc_1", "cnc_2"], "autoridades_vinculadas": ["aut_1"]}}
+
+    analisis.modulo_6_red_semantica(manifs, conceptos, autoridades)
+
+    assert capturado["nodos"] == {"TEOLOGÍA", "LYON", "BIBLIA"}
+    assert capturado["tipos"]["LYON"] == "Lugar_Geografico"
+    assert capturado["tipos"]["BIBLIA"] == "Obra"

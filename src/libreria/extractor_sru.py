@@ -51,10 +51,11 @@ class ExtractorSRU(ExtractorBase):
             
         return ids_extraidos
 
-    def descargar_registros(self, ids: Set[str], ruta_destino: str) -> bool:
+    def descargar_registros(self, ids: Set[str], ruta_destino: str) -> Set[str]:
+        obtenidos = set()
         if not ids:
             print("⚠️ Advertencia: No hay IDs para descargar.")
-            return True
+            return obtenidos
 
         host = self.config['parametros_red']['host']
         params_busqueda = self.config['parametros_busqueda']
@@ -98,6 +99,7 @@ class ExtractorSRU(ExtractorBase):
                                         break # Solo necesitamos uno
                                 
                                 if registro_extraido:
+                                    obtenidos.add(doc_id)
                                     print(f"     ✅ [{i}/{total}] ID {doc_id} procesado.", end='\r')
                                 else:
                                     print(f"\n     ⚠️ [{i}/{total}] ID {doc_id}: Descargado, pero <recordData> está vacío o no se encontró.")
@@ -113,9 +115,9 @@ class ExtractorSRU(ExtractorBase):
 
                 # 3. Cerrar colección XML
                 f_out.write('</collection>\n')
-                print("\n  -> Descarga SRU finalizada con éxito.")
-            return True
+                print(f"\n  -> Descarga SRU finalizada: {len(obtenidos)}/{total} registros obtenidos.")
+            return obtenidos
 
         except Exception as e:
             print(f"🛑 Error crítico escribiendo el archivo {ruta_destino}: {e}")
-            return False
+            return set()

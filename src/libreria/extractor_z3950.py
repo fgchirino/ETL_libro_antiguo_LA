@@ -44,9 +44,10 @@ class ExtractorZ3950(ExtractorBase):
             
         return ids_extraidos
 
-    def descargar_registros(self, ids: Set[str], ruta_destino: str) -> bool:
+    def descargar_registros(self, ids: Set[str], ruta_destino: str) -> Set[str]:
         if not ids:
-            return True
+            return set()
+        orden = sorted(ids)  # orden fijo: las respuestas de yaz-client se emparejan por posición
             
         host = self.config['parametros_red']['host']
         credenciales = self.config['parametros_red'].get('credenciales', '')
@@ -54,7 +55,7 @@ class ExtractorZ3950(ExtractorBase):
         atributo = self.config['parametros_busqueda'].get('atributo_id', '12')
         
         comandos = f"format {formato}\nset_marcdump {ruta_destino}\n"
-        for doc_id in ids:
+        for doc_id in orden:
             comandos += f"find @attr 1={atributo} {doc_id}\nshow 1\n"
         comandos += "quit\n"
         
@@ -64,19 +65,26 @@ class ExtractorZ3950(ExtractorBase):
             comando_cli.extend(partes_cred)
             
         try:
-            subprocess.run(
+            resultado = subprocess.run(
                 comando_cli,
                 input=comandos.encode('utf-8'),
                 capture_output=True,
                 check=True
             )
-            return True
         except FileNotFoundError:
             print("🛑 Error: No se encontró el binario 'yaz-client'.")
-            return False
+            return set()
         except subprocess.CalledProcessError as e:
             print(f"🛑 Error de ejecución en yaz-client. Salida:\n{e.stderr.decode('utf-8', errors='ignore')}")
-            return False
+            return set()
+
+        # Una línea "Number of hits" por cada `find`, en el mismo orden de envío
+        salida = resultado.stdout.decode('utf-8', errors='ignore')
+        hits = [int(n) for n in re.findall(r'Number of hits:\s*(\d+)', salida)]
+        if len(hits) != len(orden):
+            print(f"🛑 yaz-client respondió {len(hits)} búsquedas de {len(orden)}: no se puede saber qué IDs se obtuvieron.")
+            return set()
+        return {doc_id for doc_id, n in zip(orden, hits) if n > 0}
 
     def obtener_cantidad_hits(self, consulta_pqf: str) -> int:
         """
