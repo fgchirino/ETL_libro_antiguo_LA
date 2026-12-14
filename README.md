@@ -14,22 +14,29 @@ El *pipeline* está diseñado bajo estrictos principios de ingeniería de datos 
 
     ├── config/             # Archivos de configuración y diccionarios semánticos
     ├── data/               # Directorio base de datos (raw, procesada, reportes)
-    ├── scripts/            # Utilidades de limpieza y auditoría manual de datos
+    ├── scripts/            # Utilidades de limpieza, auditoría y sondas de conectividad
     ├── src/
     │   ├── libreria/       # Módulos reutilizables (conectores, visualización)
     │   └── pipeline/       # Controladores principales (ETL)
-    └── tests/              # Sondas de conectividad y pruebas de unidad
+    └── tests/              # Pruebas automáticas (pytest), sin acceso a red
 
 ## Ejecución
 
 1. Instalar las dependencias exactas del entorno:
    `pip install -r requirements.txt`
 2. Ejecutar la fase de extracción definiendo el catálogo objetivo:
-   `python src/pipeline/01_extraccion.py --catalogo bnmm`
+   `python src/pipeline/01_extraccion.py --institucion bnmm`
 3. Transformar los datos hacia la Capa Plata (JSON):
    `python src/pipeline/02_transformacion.py`
 4. Generar reportes estadísticos y gráficos de redes:
    `python src/pipeline/03_analisis.py`
+
+## Pruebas
+
+    pip install -r requirements-dev.txt
+    python -m pytest
+
+Las pruebas usan registros MARC mínimos generados en memoria y simulan la red. `tests/test_integracion_datos.py` rehace la transformación con `data/raw` y la compara con `data/procesada`; si esos datos no están (no se versionan), se saltea.
 
 ## Licencia
 
